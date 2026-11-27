@@ -26,10 +26,15 @@ def on_add_click():
         cat = category_var.get()
 
         if warning_message == "" :
+                
                 my_sub.add_register(name, price, day, cat)
 
                 sub_tree.insert("", tk.END, values=(name, f"{price:,}", day, my_sub.keymaping[cat], f"{calc_dday(day)}일"))
                 store_data([name, str(price), str(day), my_sub.keymaping[cat]])
+
+                if calc_dday(calc_dday(day)) <= 3 :
+                    imminent_label = tk.Label(imminent_frame, text=f"{sub.name} - {sub.price}원 ({calc_dday(sub.day)}일)", justify="left", anchor="nw", fg="red")
+                    imminent_label.pack(fill="both", expand=True)
 
                 entry_name.delete(0, tk.END)
                 entry_price.delete(0, tk.END)
@@ -150,8 +155,10 @@ report_label.pack(fill="both", expand=True)
 imminent_frame = tk.LabelFrame(bottom_frame, text="결제 임박 알림", padx=10, pady=10)
 imminent_frame.pack(side="right", fill="both", expand=True, padx=(5, 0))
 
-imminent_label = tk.Label(imminent_frame, text="3일 이내 결제 예정 목록 표시 영역", justify="left", anchor="nw", fg="red")
-imminent_label.pack(fill="both", expand=True)
+for sub in my_sub.sub_list :
+    if calc_dday(sub.day) <= 3 :
+        imminent_label = tk.Label(imminent_frame, text=f"{sub.name} - {sub.price}원 ({calc_dday(sub.day)}일)", justify="left", anchor="nw", fg="red")
+        imminent_label.pack(fill="both", expand=True)
 
 start_store(my_sub)
 
