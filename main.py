@@ -4,6 +4,7 @@ from tkinter import messagebox
 from datetime import date
 from report import *
 from dday import *
+import os
 
 my_subs = Subscriptions()
 
@@ -21,7 +22,6 @@ def add_subscription():
         price = int(price_str)
         day = int(day_str)
         if day < 1 or day > 28:
-            # 2월 등 짧은 달에서 날짜 에러가 나는 걸 막기 위해 간단히 1~28일로 제한
             messagebox.showwarning("날짜 오류", "결제일은 1~28 사이의 숫자로 입력해주세요.")
             return
     except ValueError:
@@ -37,29 +37,24 @@ def add_subscription():
     update_screen()
 
 def update_screen():
-    # 1) D-day 계산을 위해 클래스 데이터를 딕셔너리 리스트로 변환 (두 파일 연결 부분!)
     dict_list = []
     for sub in my_subs.sub_list:
         dict_list.append({"name": sub.name, "price": sub.price, "pay_day": sub.day})
 
-    # D-day 순으로 정렬 및 3일 이내 임박 항목 추출
     sorted_subs = sort_by_dday(dict_list)
     imminent_subs = filter_imminent(sorted_subs, days=3)
 
-    # 2) 리스트박스 업데이트
     listbox_subs.delete(0, tk.END)
     for dday, name, price in sorted_subs:
         day_text = "D-DAY!" if dday == 0 else f"D-{dday}"
         listbox_subs.insert(tk.END, f"[{day_text}] {name} - {price:,}원")
 
-    # 3) 임박 알림 업데이트
     if len(imminent_subs) > 0:
         alert_names = [f"{item[1]}(D-{item[0]})" for item in imminent_subs]
         label_alert.config(text="3일 이내 결제 임박: " + ", ".join(alert_names), fg="red")
     else:
         label_alert.config(text="3일 이내 결제 임박 항목이 없습니다.", fg="green")
 
-    # 4) 총 지출 및 카테고리별 리포트 업데이트
     total = total_sum(my_subs)
     cat_price = category_sum(my_subs)
     cat_pct = cal_percent(cat_price)
