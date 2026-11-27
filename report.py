@@ -33,7 +33,7 @@ def category_sum(subs_obj):
         category_price[sub.category] += sub.price
     return category_price
 
-def cal_percent(category_price):
+def cat_percent(category_price):
     total = sum(category_price.values())
     category_percent = {"여가": 0, "음악": 0, "쇼핑": 0, "생산성": 0, "기타": 0}
 

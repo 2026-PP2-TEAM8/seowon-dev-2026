@@ -1,7 +1,6 @@
 import tkinter as tk
 from tkinter import messagebox
 from tkinter import ttk
-from tkinter import messagebox
 from report import *
 from store import *
 from dday import *
