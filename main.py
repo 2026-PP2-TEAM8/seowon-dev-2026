@@ -1,121 +1,159 @@
-
 import tkinter as tk
 from tkinter import messagebox
-from datetime import date
+from tkinter import ttk
+from tkinter import messagebox
 from report import *
+from store import *
 from dday import *
-import os
 
-my_subs = Subscriptions()
+def start_store(my_sub) :
+    for sub in my_sub.sub_list :
+        sub_tree.insert("", tk.END, values=(sub.name, f"{sub.price:,}", sub.day, sub.category, f"{calc_dday(sub.day)}일"))
 
-def add_subscription():
-    name = entry_name.get()
-    price_str = entry_price.get()
-    day_str = entry_day.get()
-    cat_num = category_var.get()
+my_sub = reading_data()
 
-    if name == "" or price_str == "" or day_str == "":
-        messagebox.showwarning("입력 오류", "모든 항목을 입력해주세요!")
-        return
+def on_add_click():
 
-    try:
-        price = int(price_str)
-        day = int(day_str)
-        if day < 1 or day > 28:
-            messagebox.showwarning("날짜 오류", "결제일은 1~28 사이의 숫자로 입력해주세요.")
-            return
-    except ValueError:
-        messagebox.showerror("입력 오류", "가격과 결제일은 숫자만 입력해야 합니다.")
-        return
+    try :
+        warning_message = ""
 
-    my_subs.add_register(name, price, day, cat_num)
+        name = entry_name.get().strip()
+        if name == "" : warning_message += "- 이름이 비어있습니다.\n"
+        price = int(entry_price.get().strip())
+        if price < 0 : warning_message += "- 가격은 음수일 수 없습니다.\n"
+        day = int(entry_day.get().strip())
+        if day <= 0 or day >= 29 : warning_message += "- 결제일자는 1일부터 28일까지 등록 가능합니다."
+        cat = category_var.get()
 
-    entry_name.delete(0, tk.END)
-    entry_price.delete(0, tk.END)
-    entry_day.delete(0, tk.END)
+        if warning_message == "" :
+                my_sub.add_register(name, price, day, cat)
 
-    update_screen()
+                sub_tree.insert("", tk.END, values=(name, f"{price:,}", day, my_sub.keymaping[cat], f"{calc_dday(day)}일"))
+                store_data([name, str(price), str(day), my_sub.keymaping[cat]])
 
-def update_screen():
-    dict_list = []
-    for sub in my_subs.sub_list:
-        dict_list.append({"name": sub.name, "price": sub.price, "pay_day": sub.day})
+                entry_name.delete(0, tk.END)
+                entry_price.delete(0, tk.END)
+                entry_day.delete(0, tk.END)
 
-    sorted_subs = sort_by_dday(dict_list)
-    imminent_subs = filter_imminent(sorted_subs, days=3)
+        else :
+            messagebox.showwarning("InputWarning", warning_message)
 
-    listbox_subs.delete(0, tk.END)
-    for dday, name, price in sorted_subs:
-        day_text = "D-DAY!" if dday == 0 else f"D-{dday}"
-        listbox_subs.insert(tk.END, f"[{day_text}] {name} - {price:,}원")
+    except (ValueError, TypeError) :
+        messagebox.showerror("TypeError", "입력값이 잘못됐습니다.")
 
-    if len(imminent_subs) > 0:
-        alert_names = [f"{item[1]}(D-{item[0]})" for item in imminent_subs]
-        label_alert.config(text="3일 이내 결제 임박: " + ", ".join(alert_names), fg="red")
-    else:
-        label_alert.config(text="3일 이내 결제 임박 항목이 없습니다.", fg="green")
+def on_delete_click():
+    selected = sub_tree.selection()
 
-    total = total_sum(my_subs)
-    cat_price = category_sum(my_subs)
-    cat_pct = cal_percent(cat_price)
+    if len(selected) != 0 :
+        idx = sub_tree.index(selected[0])
+        sub_tree.delete(selected[0])
+        my_sub.sub_list.pop(idx)
 
-    report_text = f"이번 달 총 지출: {total:,}원\n\n[카테고리별 지출 비중]\n"
-    for cat in cat_price:
-        report_text += f"- {cat}: {cat_price[cat]:,}원 ({cat_pct[cat]:.1f}%)\n"
+        store_datas(my_sub)
 
-    label_report.config(text=report_text)
+        messagebox.showinfo("Delete_compete", "삭제가 완료되었습니다.")
 
-# ==========================================
-# 4. tkinter 화면 구성 (위젯 배치)
-# ==========================================
+    else : 
+        messagebox.showwarning("null_warning", "선택된 데이터가 없습니다.")
+
+def on_sort_dday_click():
+    my_sub.sub_list.sort(key=lambda sub: calc_dday(sub.day))
+    sub_tree.delete(*sub_tree.get_children())
+    start_store(my_sub)
+
+# ================= 메인 창 설정 =================
 window = tk.Tk()
-window.title("내 구독 관리 프로그램")
-window.geometry("420x580")
+window.title("구독 관리 프로그램")
+window.geometry("620x550")
 
-# --- [영역 1] 구독 추가 입력칸 ---
-frame_input = tk.LabelFrame(window, text="새 구독 추가", padx=10, pady=10)
-frame_input.pack(fill="x", padx=15, pady=10)
 
-tk.Label(frame_input, text="서비스명:").grid(row=0, column=0, sticky="w", pady=3)
-entry_name = tk.Entry(frame_input, width=25)
-entry_name.grid(row=0, column=1, pady=3)
+# ================= 1. 상단: 새 구독 입력 영역 =================
+input_frame = tk.LabelFrame(window, text="새 구독 추가", padx=10, pady=10)
+input_frame.pack(fill="x", padx=15, pady=10)
 
-tk.Label(frame_input, text="가격(원):").grid(row=1, column=0, sticky="w", pady=3)
-entry_price = tk.Entry(frame_input, width=25)
-entry_price.grid(row=1, column=1, pady=3)
+# 첫 번째 줄: 서비스명, 가격, 결제일
+tk.Label(input_frame, text="서비스명:").grid(row=0, column=0, padx=5, pady=5)
+entry_name = tk.Entry(input_frame, width=15)
+entry_name.grid(row=0, column=1, padx=5, pady=5)
 
-tk.Label(frame_input, text="결제일(1~28):").grid(row=2, column=0, sticky="w", pady=3)
-entry_day = tk.Entry(frame_input, width=25)
-entry_day.grid(row=2, column=1, pady=3)
+tk.Label(input_frame, text="가격(원):").grid(row=0, column=2, padx=5, pady=5)
+entry_price = tk.Entry(input_frame, width=12)
+entry_price.grid(row=0, column=3, padx=5, pady=5)
 
-# 카테고리 선택 (라디오 버튼)
-tk.Label(frame_input, text="카테고리:").grid(row=3, column=0, sticky="w", pady=5)
-frame_radio = tk.Frame(frame_input)
-frame_radio.grid(row=3, column=1, sticky="w")
+tk.Label(input_frame, text="결제일:").grid(row=0, column=4, padx=5, pady=5)
+entry_day = tk.Entry(input_frame, width=6)
+entry_day.grid(row=0, column=5, padx=5, pady=5)
 
-category_var = tk.IntVar(value=1)  # 기본값 1번(여가)
-for num, cat_name in Subscriptions.keymaping.items():
-    tk.Radiobutton(frame_radio, text=cat_name, variable=category_var, value=num).pack(side="left")
+# 두 번째 줄: 카테고리 선택 & 추가 버튼
+tk.Label(input_frame, text="카테고리:").grid(row=1, column=0, padx=5, pady=5)
+category_var = tk.IntVar(value=1)
 
-btn_add = tk.Button(frame_input, text="구독 추가하기", command=add_subscription, bg="#4CAF50", fg="white")
-btn_add.grid(row=4, column=0, columnspan=2, sticky="we", pady=8)
+radio_frame = tk.Frame(input_frame)
+radio_frame.grid(row=1, column=1, columnspan=4, sticky="w")
 
-# --- [영역 2] D-day 목록 및 임박 알림 ---
-frame_list = tk.LabelFrame(window, text="결제일 임박 순 목록", padx=10, pady=10)
-frame_list.pack(fill="x", padx=15, pady=5)
+categories = [(1, "여가"), (2, "음악"), (3, "쇼핑"), (4, "생산성"), (5, "기타")]
+for num, text in categories:
+    tk.Radiobutton(radio_frame, text=text, variable=category_var, value=num).pack(side="left", padx=4)
 
-label_alert = tk.Label(frame_list, text="구독을 추가해 보세요!", fg="gray")
-label_alert.pack(anchor="w", pady=(0, 5))
+btn_add = tk.Button(input_frame, text="추가하기", command=on_add_click, bg="#4CAF50", fg="white")
+btn_add.grid(row=1, column=5, padx=5, pady=5)
 
-listbox_subs = tk.Listbox(frame_list, height=6)
-listbox_subs.pack(fill="x")
 
-# --- [영역 3] 지출 리포트 ---
-frame_report = tk.LabelFrame(window, text="월간 지출 리포트", padx=10, pady=10)
-frame_report.pack(fill="both", expand=True, padx=15, pady=10)
+# ================= 2. 중단: 구독 목록 영역 (Treeview 표 버전) =================
+list_frame = tk.LabelFrame(window, text="내 구독 목록", padx=10, pady=10)
+list_frame.pack(fill="both", expand=True, padx=15, pady=5)
 
-label_report = tk.Label(frame_report, text="이번 달 총 지출: 0원", justify="left", anchor="nw")
-label_report.pack(fill="both", expand=True)
+# 1) 표의 열(Column) 이름 정하기
+columns = ("name", "price", "day", "category", "dday")
+sub_tree = ttk.Treeview(list_frame, columns=columns, show="headings", height=8)
+# 참고: show="headings"를 안 쓰면 맨 왼쪽에 빈 칸이 하나 더 생기니까 꼭 넣어야 해!
 
-# 프로그램 실행
+# 2) 표 맨 윗줄(제목) 텍스트 설정
+sub_tree.heading("name", text="서비스명")
+sub_tree.heading("price", text="가격(단위 : 원)")
+sub_tree.heading("day", text="결제일(단위 : 일)")
+sub_tree.heading("category", text="카테고리")
+sub_tree.heading("dday", text="D-day")
+
+# 3) 각 칸의 너비와 글자 정렬 설정
+sub_tree.column("name", width=180, anchor="center")
+sub_tree.column("price", width=120, anchor="e")       # 숫자는 오른쪽 정렬(e)이 깔끔함
+sub_tree.column("day", width=100, anchor="center")
+sub_tree.column("category", width=100, anchor="center")
+sub_tree.column("dday", width=80, anchor="center")
+
+sub_tree.pack(fill="both", expand=True)
+
+# 아래 버튼 프레임은 기존과 동일
+btn_frame = tk.Frame(list_frame)
+btn_frame.pack(fill="x", pady=5)
+
+btn_delete = tk.Button(btn_frame, text="선택 삭제", command=on_delete_click)
+btn_delete.pack(side="left", padx=5)
+
+btn_dday = tk.Button(btn_frame, text="D-Day 순으로 보기", command=on_sort_dday_click)
+btn_dday.pack(side="left", padx=5)
+
+
+# ================= 3. 하단: 리포트 & 알림 영역 =================
+bottom_frame = tk.Frame(window)
+bottom_frame.pack(fill="x", padx=15, pady=10)
+
+# 왼쪽: 지출 리포트
+report_frame = tk.LabelFrame(bottom_frame, text="지출 리포트", padx=10, pady=10)
+report_frame.pack(side="left", fill="both", expand=True, padx=(0, 5))
+
+report_label = tk.Label(report_frame, text="총 지출 및 카테고리 비중 표시 영역", justify="left", anchor="nw")
+report_label.pack(fill="both", expand=True)
+
+# 오른쪽: 결제 임박 알림
+imminent_frame = tk.LabelFrame(bottom_frame, text="결제 임박 알림", padx=10, pady=10)
+imminent_frame.pack(side="right", fill="both", expand=True, padx=(5, 0))
+
+imminent_label = tk.Label(imminent_frame, text="3일 이내 결제 예정 목록 표시 영역", justify="left", anchor="nw", fg="red")
+imminent_label.pack(fill="both", expand=True)
+
+start_store(my_sub)
+
+# ================= 프로그램 실행 =================
 window.mainloop()
