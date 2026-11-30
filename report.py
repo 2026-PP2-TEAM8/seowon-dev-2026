@@ -21,11 +21,11 @@ class Subscriptions:
     def add_register(self, name, price, day, category):
         self.sub_list.append(Subscription(name, price, day, self.keymaping[category]))
 
-def total_sum(subs_obj):
-    total = 0
-    for sub in subs_obj.sub_list:
-        total += sub.price
-    return total
+    def total_sum(self):
+        total = 0
+        for sub in self.sub_list:
+            total += sub.price
+        return total
 
 def category_sum(subs_obj):
     category_price = {"여가": 0, "음악": 0, "쇼핑": 0, "생산성": 0, "기타": 0}

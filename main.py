@@ -39,6 +39,8 @@ def on_add_click():
                 entry_price.delete(0, tk.END)
                 entry_day.delete(0, tk.END)
 
+                update_bottom()
+
         else :
             messagebox.showwarning("InputWarning", warning_message)
 
@@ -54,6 +56,7 @@ def on_delete_click():
         my_sub.sub_list.pop(idx)
 
         store_datas(my_sub)
+        update_bottom()
 
         messagebox.showinfo("Delete_compete", "삭제가 완료되었습니다.")
 
@@ -64,6 +67,31 @@ def on_sort_dday_click():
     my_sub.sub_list.sort(key=lambda sub: calc_dday(sub.day))
     sub_tree.delete(*sub_tree.get_children())
     start_store(my_sub)
+
+def update_bottom():
+    total = my_sub.total_sum()
+    cat_prices = category_sum(my_sub)
+    cat_percents = cat_percent(cat_prices)
+
+    report_text = f"이번 달 총 지출: {total:,}원\n\n"
+    for cat in cat_prices:
+        price = cat_prices[cat]
+        percent = cat_percents[cat]
+        report_text += f"• {cat}: {price:,}원 ({percent:.1f}%)\n"
+
+    report_label.config(text=report_text)
+
+    imminent_text = ""
+    for sub in my_sub.sub_list:
+        d_day = calc_dday(sub.day)
+        if d_day <= 5:
+            imminent_text += f"- {sub.name} - {sub.price:,}원 ({d_day}일)\n"
+
+    if imminent_text == "":
+        imminent_text = "5일 이내 결제 예정인 구독이 없습니다."
+
+    imminent_label.config(text=imminent_text)
+
 
 # ================= 메인 창 설정 =================
 window = tk.Tk()
@@ -110,7 +138,6 @@ list_frame.pack(fill="both", expand=True, padx=15, pady=5)
 # 1) 표의 열(Column) 이름 정하기
 columns = ("name", "price", "day", "category", "dday")
 sub_tree = ttk.Treeview(list_frame, columns=columns, show="headings", height=8)
-# 참고: show="headings"를 안 쓰면 맨 왼쪽에 빈 칸이 하나 더 생기니까 꼭 넣어야 해!
 
 # 2) 표 맨 윗줄(제목) 텍스트 설정
 sub_tree.heading("name", text="서비스명")
@@ -121,7 +148,7 @@ sub_tree.heading("dday", text="D-day")
 
 # 3) 각 칸의 너비와 글자 정렬 설정
 sub_tree.column("name", width=180, anchor="center")
-sub_tree.column("price", width=120, anchor="e")       # 숫자는 오른쪽 정렬(e)이 깔끔함
+sub_tree.column("price", width=120, anchor="e")
 sub_tree.column("day", width=100, anchor="center")
 sub_tree.column("category", width=100, anchor="center")
 sub_tree.column("dday", width=80, anchor="center")
@@ -147,19 +174,18 @@ bottom_frame.pack(fill="x", padx=15, pady=10)
 report_frame = tk.LabelFrame(bottom_frame, text="지출 리포트", padx=10, pady=10)
 report_frame.pack(side="left", fill="both", expand=True, padx=(0, 5))
 
-report_label = tk.Label(report_frame, text="총 지출 및 카테고리 비중 표시 영역", justify="left", anchor="nw")
+report_label = tk.Label(report_frame, text="", justify="left", anchor="nw")
 report_label.pack(fill="both", expand=True)
 
 # 오른쪽: 결제 임박 알림
 imminent_frame = tk.LabelFrame(bottom_frame, text="결제 임박 알림", padx=10, pady=10)
 imminent_frame.pack(side="right", fill="both", expand=True, padx=(5, 0))
 
-for sub in my_sub.sub_list :
-    if calc_dday(sub.day) <= 3 :
-        imminent_label = tk.Label(imminent_frame, text=f"{sub.name} - {sub.price}원 ({calc_dday(sub.day)}일)", justify="left", anchor="nw", fg="red")
-        imminent_label.pack(fill="both", expand=True)
+imminent_label = tk.Label(imminent_frame, text="", justify="left", anchor="nw", fg="red")
+imminent_label.pack(fill="both", expand=True)
 
 start_store(my_sub)
+update_bottom()
 
 # ================= 프로그램 실행 =================
 window.mainloop()
